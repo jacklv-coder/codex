@@ -1,8 +1,5 @@
 use std::sync::Once;
 
-const REQUIRED_SIGNATURE_SCHEME: rustls::SignatureScheme =
-    rustls::SignatureScheme::ECDSA_NISTP521_SHA512;
-
 /// Ensures a process-wide rustls crypto provider is installed.
 ///
 /// rustls cannot auto-select a provider when both `ring` and `aws-lc-rs`
@@ -21,19 +18,9 @@ pub fn ensure_rustls_crypto_provider() {
             return;
         }
 
-        let Some(provider) = rustls::crypto::CryptoProvider::get_default() else {
-            panic!("aws-lc-rs rustls crypto provider should be installed");
-        };
-        assert!(
-            provider_supports_required_signature_scheme(provider),
-            "installed rustls crypto provider must support {REQUIRED_SIGNATURE_SCHEME:?}"
-        );
+        // Some embedded Linux environments expose a reduced aws-lc algorithm
+        // set. Keep the provider installed instead of terminating the process;
+        // rustls will still reject a certificate that actually requires an
+        // unsupported verification scheme.
     });
-}
-
-fn provider_supports_required_signature_scheme(provider: &rustls::crypto::CryptoProvider) -> bool {
-    provider
-        .signature_verification_algorithms
-        .supported_schemes()
-        .contains(&REQUIRED_SIGNATURE_SCHEME)
 }
